@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pantau Teras Depan</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Layar blokir jika autentikasi initData ditolak backend -->
+  <div id="auth-blocker" class="auth-blocker hidden" role="alert">
+    <div class="auth-card">
+      <div class="auth-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      </div>
+      <h2>Akses tidak diizinkan</h2>
+      <p>Akun Telegram ini belum terdaftar dalam daftar akses keluarga perangkat ini.</p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Header Ringkas Global -->
+    <header class="app-header">
+      <div class="header-left">
+        <h1 id="device-name" class="device-title">Teras Depan</h1>
+        <div class="header-badges">
+          <span id="conn-badge" class="status-pill online">
+            <span class="dot"></span>
+            <span class="pill-text">Online</span>
+          </span>
+          <span id="mode-badge" class="mode-pill">Normal</span>
+        </div>
+      </div>
+      <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Buka Pengaturan">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Konten Utama -->
+    <main id="app-main" class="app-main">
+      <!-- TAB 1: LIVE KAMERA -->
+      <section id="tab-live" class="tab-panel active" aria-label="Live Kamera">
+        <div class="camera-card">
+          <div class="camera-viewport">
+            <img id="live-stream-img" class="camera-img hidden" alt="Live stream kamera teras depan" />
+            <div id="live-mock-canvas" class="camera-mock hidden" aria-hidden="true"></div>
+
+            <!-- Overlay Info Atas -->
+            <div class="cam-overlay-top">
+              <div class="overlay-left">
+                <span id="live-status-pill" class="cam-badge paused">
+                  <span class="dot"></span>
+                  <span class="cam-badge-text">TERJEDA</span>
+                </span>
+                <span id="live-res-badge" class="cam-chip">640×480</span>
+              </div>
+              <span id="live-clock" class="cam-chip mono">--:--:--</span>
+            </div>
+
+            <!-- State Paused (Tap to Play) -->
+            <div id="live-paused" class="cam-state">
+              <button id="btn-play-overlay" class="play-circle" type="button" aria-label="Mulai live stream">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+                  <polygon points="7 4 20 12 7 20 7 4" />
+                </svg>
+              </button>
+              <p class="cam-state-title">Stream dijeda</p>
+              <p class="cam-state-sub">Ketuk untuk memantau langsung (hemat kuota &amp; bandwidth)</p>
+            </div>
+
+            <!-- State Loading -->
+            <div id="live-loading" class="cam-state hidden">
+              <div class="spinner" aria-hidden="true"></div>
+              <p class="cam-state-title">Menghubungkan ke kamera…</p>
+            </div>
+
+            <!-- State Offline / Error -->
+            <div id="live-offline" class="cam-state hidden">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <line x1="2" y1="2" x2="22" y2="22" />
+              </svg>
+              <p class="cam-state-title">Kamera sedang offline</p>
+              <p class="cam-state-sub">Periksa daya ESP32-S3 CAM atau koneksi STB Armbian.</p>
+              <button id="btn-retry-stream" class="btn btn-primary btn-sm" type="button">Coba Lagi</button>
+            </div>
+          </div>
+
+          <!-- Tombol Kontrol Bawah Kamera -->
+          <div class="cam-controls">
+            <button id="btn-toggle-stream" class="ctrl-btn primary" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <span id="toggle-stream-label">Putar</span>
+            </button>
+            <button id="btn-snapshot" class="ctrl-btn" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span>Snapshot</span>
+            </button>
+            <button id="btn-fullscreen" class="ctrl-btn" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9" />
+                <polyline points="9 21 3 21 3 15" />
+                <line x1="21" y1="3" x2="14" y2="10" />
+                <line x1="3" y1="21" x2="10" y2="14" />
+              </svg>
+              <span>Layar Penuh</span>
+            </button>
+            <button id="btn-quick-talk" class="ctrl-btn" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+              </svg>
+              <span>Bicara</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="info-strip">
+          <div class="info-row">
+            <span class="info-label">Gerakan terakhir (PIR)</span>
+            <span id="last-motion-text" class="info-val">Memuat…</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Status jalur stream</span>
+            <span id="stream-hint-text" class="info-val">Auto-pause aktif saat tab ditutup</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GALERI FOTO -->
+      <section id="tab-gallery" class="tab-panel" aria-label="Galeri Foto">
+        <div class="card storage-card">
+          <div class="storage-head">
+            <span class="storage-label">Penyimpanan STB (eksternal)</span>
+            <span id="storage-percent" class="storage-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="storage-bar-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="storage-text" class="storage-sub">Memuat kapasitas…</p>
+        </div>
+
+        <div class="filters-wrap">
+          <div class="chip-row" role="group" aria-label="Filter tanggal">
+            <button class="chip active" type="button" data-range="today">Hari Ini</button>
+            <button class="chip" type="button" data-range="yesterday">Kemarin</button>
+            <button class="chip" type="button" data-range="all">Semua</button>
+            <label class="chip chip-date" aria-label="Pilih tanggal">
+              <span>Tanggal</span>
+              <input id="gallery-date-picker" type="date" />
+            </label>
+          </div>
+          <div class="chip-row" role="group" aria-label="Filter pemicu">
+            <button class="chip active" type="button" data-trigger="all">Semua Pemicu</button>
+            <button class="chip" type="button" data-trigger="pir">Sensor PIR</button>
+            <button class="chip" type="button" data-trigger="manual">Manual</button>
+            <button class="chip" type="button" data-trigger="pinned">Di-pin</button>
+          </div>
+        </div>
+
+        <div id="gallery-grid" class="gallery-grid"></div>
+
+        <div id="gallery-empty" class="empty-state hidden">
+          <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+          <p>Belum ada foto pada filter ini.</p>
+        </div>
+
+        <button id="btn-load-more" class="btn btn-secondary btn-block hidden" type="button">Muat lebih banyak</button>
+      </section>
+
+      <!-- TAB 3: SUARA & SPEAKER -->
+      <section id="tab-audio" class="tab-panel" aria-label="Suara dan Speaker">
+        <!-- Pesan Cepat -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Pesan Cepat</h2>
+            <button id="btn-open-phrase-modal" class="text-btn" type="button">+ Kelola</button>
+          </div>
+          <div id="quick-phrases-list" class="phrase-grid"></div>
+        </div>
+
+        <!-- Text-to-Speech -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Ketik ke Suara (TTS)</h2>
+            <span id="tts-status" class="status-tag hidden">Siap</span>
+          </div>
+          <textarea id="tts-input" class="input-textarea" rows="3" maxlength="200" placeholder="Tulis pesan untuk dibacakan di speaker teras…"></textarea>
+          <div class="tts-footer">
+            <span id="tts-counter" class="muted-text">0 / 200</span>
+            <button id="btn-tts-send" class="btn btn-primary btn-sm" type="button">Putar di Teras</button>
+          </div>
+        </div>
+
+        <!-- Push-to-Talk Voice Note -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Pesan Suara (Push-to-Talk)</h2>
+            <span id="record-timer" class="mono muted-text">00:00 / 00:15</span>
+          </div>
+          <div class="ptt-box">
+            <button id="btn-record" class="ptt-btn" type="button" aria-label="Rekam pesan suara">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+              </svg>
+            </button>
+            <p id="record-hint" class="muted-text">Ketuk untuk mulai merekam (maks. 15 detik)</p>
+          </div>
+          <div id="audio-preview-box" class="audio-preview hidden">
+            <audio id="audio-preview" controls></audio>
+            <div class="preview-actions">
+              <button id="btn-voice-discard" class="btn btn-secondary btn-sm" type="button">Buang</button>
+              <button id="btn-voice-send" class="btn btn-primary btn-sm" type="button">Kirim ke Speaker</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kontrol Speaker & Ekspresi LCD TFT (Opsional) -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Volume Speaker</h2>
+            <span id="speaker-volume-val" class="muted-text mono">80%</span>
+          </div>
+          <input id="speaker-volume" class="range-input" type="range" min="0" max="100" step="5" value="80" />
+
+          <div id="lcd-expression-section" class="lcd-section">
+            <div class="divider"></div>
+            <h3 class="sub-title">Ekspresi LCD TFT 2,4"</h3>
+            <div class="expression-grid">
+              <button class="expr-btn active" type="button" data-expr="normal">Normal</button>
+              <button class="expr-btn" type="button" data-expr="friendly">Ramah</button>
+              <button class="expr-btn" type="button" data-expr="sleep">Tidur</button>
+              <button class="expr-btn" type="button" data-expr="busy">Sibuk</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Riwayat Suara -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Riwayat Audio</h2>
+          </div>
+          <div class="seg-control" role="tablist">
+            <button class="seg-btn active" type="button" data-log-tab="out">Pesan Keluar</button>
+            <button class="seg-btn" type="button" data-log-tab="in">Mic Tamu</button>
+          </div>
+          <div id="audio-logs-list" class="log-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: AGENDA & MODE RUMAH -->
+      <section id="tab-agenda" class="tab-panel" aria-label="Agenda dan Mode Rumah">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Mode Rumah</h2>
+          </div>
+          <div class="mode-grid" role="group" aria-label="Pilih mode rumah">
+            <button class="mode-btn active" type="button" data-mode="normal">
+              <span class="mode-name">Normal</span>
+              <span class="mode-desc">Cooldown standar</span>
+            </button>
+            <button class="mode-btn" type="button" data-mode="away">
+              <span class="mode-name">Pergi</span>
+              <span class="mode-desc">Prioritas ketat</span>
+            </button>
+            <button class="mode-btn" type="button" data-mode="night">
+              <span class="mode-name">Malam</span>
+              <span class="mode-desc">Speaker senyap</span>
+            </button>
+          </div>
+
+          <div class="divider"></div>
+          <div class="snooze-wrap">
+            <span class="sub-title">Pause notifikasi PIR sementara</span>
+            <div class="snooze-btns">
+              <button class="btn btn-secondary btn-sm snooze-btn" type="button" data-min="30">30 Menit</button>
+              <button class="btn btn-secondary btn-sm snooze-btn" type="button" data-min="60">1 Jam</button>
+            </div>
+          </div>
+          <div id="snooze-banner" class="snooze-banner hidden">
+            <span id="snooze-text">Notifikasi dijeda</span>
+            <button id="btn-cancel-snooze" class="text-btn" type="button">Aktifkan Lagi</button>
+          </div>
+        </div>
+
+        <div class="section-bar">
+          <h2 class="section-title">Agenda &amp; Pengingat</h2>
+          <button id="btn-open-agenda-modal" class="btn btn-primary btn-sm" type="button">+ Tambah Agenda</button>
+        </div>
+
+        <div id="agenda-list" class="agenda-list"></div>
+
+        <div id="agenda-empty" class="empty-state hidden">
+          <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <p>Belum ada agenda otomatis.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Navigasi Bawah (4 Tab) -->
+    <nav class="bottom-nav" aria-label="Navigasi utama">
+      <button class="nav-item active" type="button" data-tab="live">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="23 7 16 12 23 17 23 7" />
+          <rect x="1" y="5" width="15" height="14" rx="2" />
+        </svg>
+        <span>Live</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="gallery">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </svg>
+        <span>Galeri</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="audio">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <span>Suara</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="agenda">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" />
+          <line x1="16" y1="2" x2="16" y2="6" />
+          <line x1="8" y1="2" x2="8" y2="6" />
+          <line x1="3" y1="10" x2="21" y2="10" />
+        </svg>
+        <span>Agenda</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: Viewer Foto Layar Penuh -->
+  <div id="modal-photo-viewer" class="modal hidden" role="dialog" aria-modal="true" aria-label="Detail Foto">
+    <div class="modal-backdrop" data-close-modal="modal-photo-viewer"></div>
+    <div class="viewer-sheet">
+      <div class="viewer-head">
+        <div>
+          <p id="viewer-time" class="viewer-time">-</p>
+          <p id="viewer-trigger" class="muted-text">-</p>
+        </div>
+        <button class="icon-btn" type="button" data-close-modal="modal-photo-viewer" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="viewer-img-wrap">
+        <img id="viewer-img" alt="Pratinjau foto deteksi" />
+      </div>
+      <p id="viewer-note" class="viewer-note muted-text"></p>
+      <div class="viewer-actions">
+        <button id="btn-photo-send" class="btn btn-primary btn-sm" type="button">Kirim ke Chat</button>
+        <button id="btn-photo-pin" class="btn btn-secondary btn-sm" type="button">Pin</button>
+        <button id="btn-photo-delete" class="btn btn-danger btn-sm" type="button">Hapus</button>
+      </div>
+      <div id="photo-delete-confirm" class="confirm-bar hidden">
+        <span>Hapus foto ini secara permanen?</span>
+        <div class="confirm-btns">
+          <button id="btn-cancel-delete" class="btn btn-secondary btn-sm" type="button">Batal</button>
+          <button id="btn-confirm-delete" class="btn btn-danger btn-sm" type="button">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Fullscreen Live Stream -->
+  <div id="modal-live-fullscreen" class="modal fullscreen-modal hidden" role="dialog" aria-modal="true" aria-label="Live Stream Layar Penuh">
+    <button id="btn-close-fullscreen" class="fs-close-btn" type="button" aria-label="Tutup layar penuh">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+    <img id="fullscreen-img" alt="Live kamera layar penuh" />
+  </div>
+
+  <!-- MODAL: Tambah / Edit Agenda -->
+  <div id="modal-agenda" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="agenda-modal-title">
+    <div class="modal-backdrop" data-close-modal="modal-agenda"></div>
+    <div class="bottom-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 id="agenda-modal-title" class="card-title">Tambah Agenda</h2>
+        <button class="icon-btn" type="button" data-close-modal="modal-agenda" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <form id="agenda-form" class="sheet-form">
+        <input id="agenda-id" type="hidden" />
+
+        <label class="form-group">
+          <span>Judul Agenda</span>
+          <input id="agenda-title" class="input-field" type="text" maxlength="60" placeholder="Misal: Pengingat Sampah / Mode Malam" required />
+        </label>
+
+        <div class="form-row">
+          <label class="form-group">
+            <span>Jam</span>
+            <input id="agenda-time" class="input-field" type="time" required />
+          </label>
+          <label class="form-group">
+            <span>Perulangan</span>
+            <select id="agenda-repeat" class="input-field">
+              <option value="daily">Harian</option>
+              <option value="once">Sekali</option>
+              <option value="custom">Hari Tertentu</option>
+            </select>
+          </label>
+        </div>
+
+        <label id="agenda-date-group" class="form-group hidden">
+          <span>Tanggal</span>
+          <input id="agenda-date" class="input-field" type="date" />
+        </label>
+
+        <div id="agenda-days-group" class="form-group hidden">
+          <span>Pilih Hari</span>
+          <div class="days-row">
+            <button class="day-chip" type="button" data-day="1">Sen</button>
+            <button class="day-chip" type="button" data-day="2">Sel</button>
+            <button class="day-chip" type="button" data-day="3">Rab</button>
+            <button class="day-chip" type="button" data-day="4">Kam</button>
+            <button class="day-chip" type="button" data-day="5">Jum</button>
+            <button class="day-chip" type="button" data-day="6">Sab</button>
+            <button class="day-chip" type="button" data-day="0">Min</button>
+          </div>
+        </div>
+
+        <label class="form-group">
+          <span>Target Aksi</span>
+          <select id="agenda-action" class="input-field">
+            <option value="telegram">Notifikasi Telegram saja</option>
+            <option value="speaker">Speaker Teras (TTS)</option>
+            <option value="both">Telegram &amp; Speaker Teras</option>
+            <option value="mode">Ubah Mode Otomatis</option>
+          </select>
+        </label>
+
+        <label id="agenda-mode-group" class="form-group hidden">
+          <span>Ubah ke Mode</span>
+          <select id="agenda-target-mode" class="input-field">
+            <option value="normal">Normal</option>
+            <option value="away">Pergi</option>
+            <option value="night">Malam</option>
+          </select>
+        </label>
+
+        <label id="agenda-message-group" class="form-group">
+          <span>Isi Pesan / Teks TTS</span>
+          <textarea id="agenda-message" class="input-textarea" rows="2" maxlength="200" placeholder="Teks yang dikirim atau dibacakan otomatis…"></textarea>
+        </label>
+
+        <div class="sheet-actions">
+          <button id="btn-delete-agenda" class="btn btn-danger hidden" type="button">Hapus</button>
+          <button class="btn btn-primary flex-1" type="submit">Simpan Agenda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Kelola Pesan Cepat -->
+  <div id="modal-phrase" class="modal hidden" role="dialog" aria-modal="true" aria-label="Kelola Pesan Cepat">
+    <div class="modal-backdrop" data-close-modal="modal-phrase"></div>
+    <div class="bottom-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="card-title">Kelola Pesan Cepat</h2>
+        <button class="icon-btn" type="button" data-close-modal="modal-phrase" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <form id="phrase-form" class="phrase-add-row">
+        <input id="phrase-text" class="input-field flex-1" type="text" maxlength="100" placeholder="Tambah kalimat cepat baru…" required />
+        <button class="btn btn-primary btn-sm" type="submit">Tambah</button>
+      </form>
+      <div id="phrase-manage-list" class="manage-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Pengaturan -->
+  <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pengaturan">
+    <div class="modal-backdrop" data-close-modal="modal-settings"></div>
+    <div class="bottom-sheet tall-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="card-title">Pengaturan</h2>
+        <button class="icon-btn" type="button" data-close-modal="modal-settings" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-body">
+        <div class="settings-group">
+          <h3 class="sub-title">Kamera &amp; Stream</h3>
+          <label class="setting-row">
+            <span>Resolusi default</span>
+            <select id="set-resolution" class="input-field input-compact">
+              <option value="640x480">640×480 (Hemat)</option>
+              <option value="800x600">800×600</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Putar stream otomatis saat dibuka</span>
+            <input id="set-autostart" class="switch-input" type="checkbox" />
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <h3 class="sub-title">Sensor PIR (HC-SR501) &amp; Retensi</h3>
+          <label class="setting-row">
+            <span>Jeda cooldown notifikasi</span>
+            <select id="set-cooldown" class="input-field input-compact">
+              <option value="15">15 detik</option>
+              <option value="30">30 detik</option>
+              <option value="60">60 detik</option>
+              <option value="120">2 menit</option>
+            </select>
+          </label>
+          <label class="setting-row">
+            <span>Hapus otomatis foto (non-pin)</span>
+            <select id="set-retention" class="input-field input-compact">
+              <option value="7">7 hari</option>
+              <option value="14">14 hari</option>
+              <option value="30">30 hari</option>
+              <option value="60">60 hari</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <h3 class="sub-title">Hardware Tambahan</h3>
+          <label class="setting-row">
+            <span>Tampilkan kontrol LCD TFT 2,4"</span>
+            <input id="set-show-lcd" class="switch-input" type="checkbox" checked />
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <h3 class="sub-title">Info Perangkat &amp; Akses</h3>
+          <div class="kv-list">
+            <div class="kv-row"><span>STB Armbian (RAM)</span><span id="info-stb-ram" class="mono">-</span></div>
+            <div class="kv-row"><span>Ruang tersisa</span><span id="info-stb-storage" class="mono">-</span></div>
+            <div class="kv-row"><span>Uptime STB</span><span id="info-stb-uptime" class="mono">-</span></div>
+            <div class="kv-row"><span>ESP32-S3 CAM terakhir aktif</span><span id="info-esp-last" class="mono">-</span></div>
+            <div class="kv-row"><span>Sumber data UI</span><span id="info-data-mode" class="mono">-</span></div>
+          </div>
+          <h4 class="mini-title">Akun keluarga diizinkan</h4>
+          <ul id="family-list" class="family-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
